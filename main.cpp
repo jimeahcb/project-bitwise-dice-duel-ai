@@ -49,23 +49,7 @@ std::pair<int,int> chooseDice(int d1, int d2, int d3) {
     return {dice1, dice2}; // return both dice in a pair
 } // end chooseDice
 
-void clearScreen() {    // clear screen code from instructions
-#ifdef _WIN32
-    system("cls");     
-#else
-    system("clear");   
-#endif
-}
-
-void resetGame(GameState &state, int &d1, int &d2, int &d3) {
-    state.playerPos = 0;
-    state.compPos = 0;
-    state.playerTurn = true;
-    d1 = 0;
-    d2 = 0;
-    d3 = 0;
-}
-
+// player chooses operation used for turn
 int chooseOperation(int d1, int d2) {       // use BITWISE operations
     char operation;
 
@@ -96,7 +80,7 @@ int chooseOperation(int d1, int d2) {       // use BITWISE operations
     }
 }
 
-// move for user
+// move user's piece on board
 void movePlayer(GameState &state, int moveAmount) {
     state.playerPos += moveAmount;
 
@@ -113,11 +97,12 @@ void movePlayer(GameState &state, int moveAmount) {
     }
 }
 
+// move computer's piece on board
 void moveComputer(GameState &state, int moveAmount) {
     state.compPos += moveAmount;
     
     // if comp reaches the end, we lose
-    if (state.playerPos >= state.END_BOARD) {
+    if (state.compPos >= state.END_BOARD) {
     std::cout << "\nCPU wins!\n";
     state.compPos = state.END_BOARD; // update to stop on last space
 }
@@ -129,6 +114,77 @@ void moveComputer(GameState &state, int moveAmount) {
     }
 }
 
+// player's turn!
+void playerTurn(GameState &state) {
+    // roll die for user turn and display results                
+    int d1 = rollDie();         // stores first dice
+    int d2 = rollDie();         // stores second dice
+    int d3 = rollDie();         // stores third dice
+    std::cout << "\nYou rolled: " << d1 << " " << d2 << " " << d3 << "\n\n";
+                
+    // choose which die and what operation for user turn
+    std::pair<int,int> move = chooseDice(d1, d2, d3);
+    int dice1 = move.first;
+    int dice2 = move.second;
+                
+    int spaces = chooseOperation(dice1, dice2);
+    std::cout << "\nYou moved " << spaces << " spaces.\n";
+                
+    // move player's piece on board and show board to reflect current state
+    movePlayer(state, spaces); 
+    state.printBoard();
+}
+
+// computer's turn!
+void cpuTurn (GameState &state) {
+    // start of CPU's turn, plays without output except to show board after turn is complete
+    int c1 = rollDie();         // stores first dice
+    int c2 = rollDie();         // stores second dice
+    int c3 = rollDie();         // stores third dice
+    std::cout << "CPU rolled: " << c1 << " " << c2 << " " << c3 << "\n\n";
+                
+    // pick largest dice for CPU turn
+    int largest = c1;
+    if (c2 > largest) largest = c2;
+    if (c3 > largest) largest = c3;
+
+    // find the smallest dice for CPU turn
+    int smallest = c1;
+    if (c2 < smallest) smallest = c2;
+    if (c3 < smallest) smallest = c3;
+
+    // tries all 3 operations
+    int andOp = largest & smallest;
+    int orOp  = largest | smallest;
+    int xorOp = largest ^ smallest;
+
+    // picks the biggest move
+    int spaces = orOp;
+    if (andOp > spaces) spaces = andOp;
+    if (xorOp > spaces) spaces = xorOp;   
+    std::cout << "\nCPU moved " << spaces << " spaces.\n";
+                
+    // move computer's piece on board and show board to reflect current state
+    moveComputer(state, spaces); 
+    state.printBoard();
+}
+
+// clear screen code from instructions
+void clearScreen() {    
+#ifdef _WIN32
+    system("cls");     
+#else
+    system("clear");   
+#endif
+}
+
+// reset game option for user on menu
+void resetGame(GameState &state) {
+    state.playerPos = 0;
+    state.compPos = 0;
+    state.playerTurn = true;
+}
+
 int main() {
     srand(time(NULL));          // seed random so numbers aren't repeated each time
     char menu;
@@ -137,7 +193,7 @@ int main() {
     
     while (true) {
         std::cout << "\nWelcome to the Dice Duel!\n";
-        std::cout << "Select:\n\tA to print the Board\n\tB to roll for your turn\n\tC to clear the screen\n\tD to restart the game\n\tPress Q to quit.\n\n"; 
+        std::cout << "Select:\n\tA to print the Board\n\tB to play a turn with the CPU\n\tC to clear the screen\n\tD to restart the game\n\tPress Q to quit.\n\n"; 
         std::cin >> menu;
 
         switch (menu) {
@@ -149,24 +205,12 @@ int main() {
             }
             
             case 'b':
-            case 'B': {      
-                // roll die for user turn and display results                
-                d1 = rollDie();         // stores first dice
-                d2 = rollDie();         // stores second dice
-                d3 = rollDie();         // stores third dice
-                std::cout << d1 << " " << d2 << " " << d3 << "\n\n";
-                
-                // choose which die and what operation for user turn
-                std::pair<int,int> move = chooseDice(d1, d2, d3);
-                int dice1 = move.first;
-                int dice2 = move.second;
-                
-                int spaces = chooseOperation(dice1, dice2);
-                std::cout << "\nYou moved " << spaces << " spaces.\n";
-                
-                // move player's piece on board and show board to reflect current state
-                movePlayer(state, moveAmount); 
-                state.printBoard();                   
+            case 'B': {   
+                // player turn   
+                playerTurn(state);
+
+                // CPU Turn
+                cpuTurn(state);
                 break;
             }
 
@@ -179,7 +223,7 @@ int main() {
             case 'd':
             case 'D': {
                 clearScreen();
-                resetGame(state, d1, d2, d3);
+                resetGame(state);
                 std::cout << "\n---- Restart Complete ----\n";
                 break;
             }
