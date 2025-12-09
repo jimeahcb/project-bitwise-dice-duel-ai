@@ -96,6 +96,39 @@ int chooseOperation(int d1, int d2) {       // use BITWISE operations
     }
 }
 
+// move for user
+void movePlayer(GameState &state, int moveAmount) {
+    state.playerPos += moveAmount;
+
+    // if we reach the end, we win
+    if (state.playerPos >= state.END_BOARD) {
+    std::cout << "\nYou win!\n";
+    state.playerPos = state.END_BOARD; // update to stop on last space
+}
+
+    // collision detection
+    if (state.playerPos == state.compPos) {
+        std::cout << "\nI sense a collision! Sending CPU back to start.\n";
+        state.compPos = 0;
+    }
+}
+
+void moveComputer(GameState &state, int moveAmount) {
+    state.compPos += moveAmount;
+    
+    // if comp reaches the end, we lose
+    if (state.playerPos >= state.END_BOARD) {
+    std::cout << "\nCPU wins!\n";
+    state.compPos = state.END_BOARD; // update to stop on last space
+}
+
+    // collision detection
+    if (state.compPos == state.playerPos) {
+        std::cout << "\nI sense a collision! Sending you back to start.\n";
+        state.playerPos = 0;
+    }
+}
+
 int main() {
     srand(time(NULL));          // seed random so numbers aren't repeated each time
     char menu;
@@ -116,18 +149,24 @@ int main() {
             }
             
             case 'b':
-            case 'B': {                      
+            case 'B': {      
+                // roll die for user turn and display results                
                 d1 = rollDie();         // stores first dice
                 d2 = rollDie();         // stores second dice
                 d3 = rollDie();         // stores third dice
                 std::cout << d1 << " " << d2 << " " << d3 << "\n\n";
                 
+                // choose which die and what operation for user turn
                 std::pair<int,int> move = chooseDice(d1, d2, d3);
                 int dice1 = move.first;
                 int dice2 = move.second;
-
+                
                 int moveAmount = chooseOperation(dice1, dice2);
                 std::cout << "\nYour move amount is: " << moveAmount << "\n";
+                
+                // move player's piece on board and show board to reflect current state
+                movePlayer(state, moveAmount); 
+                state.printBoard();                   
                 break;
             }
 
@@ -158,7 +197,3 @@ int main() {
         }
     }
 }
-
-
-
-
