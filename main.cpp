@@ -161,8 +161,8 @@ int main() {
                 int dice1 = move.first;
                 int dice2 = move.second;
                 
-                int moveAmount = chooseOperation(dice1, dice2);
-                std::cout << "\nYour move amount is: " << moveAmount << "\n";
+                int spaces = chooseOperation(dice1, dice2);
+                std::cout << "\nYou moved " << spaces << " spaces.\n";
                 
                 // move player's piece on board and show board to reflect current state
                 movePlayer(state, moveAmount); 
