@@ -7,6 +7,7 @@ struct GameState {
     int playerPos = 0;
     int compPos = 0;
     bool playerTurn = true;  
+    bool gameOver = false;
     const int END_BOARD = 40;
     
     void printBoard() {
@@ -40,11 +41,24 @@ std::pair<int,int> chooseDice(int d1, int d2, int d3) {
         std::cin >> dice2;
         bool check2 = (dice2 != d1 && dice2 != d2 && dice2 != d3);
 
-        if (!check1 && !check2) {
-            break;
+        if (check1 || check2) {
+            std::cout << "\nValues must be from rolled dice. Try again.\n\n";
+            continue;
         }
 
-        std::cout << "Values must be from rolled dice. Try again.\n\n";
+        // can't pick same die that's not rolled twice
+        if (dice1 == dice2) {
+            int count = 0;
+            if (d1 == dice1) count++;
+            if (d2 == dice1) count++;
+            if (d3 == dice1) count++;
+
+            if (count == 1) {
+                std::cout << "\nThis die was not rolled twice. Try again.\n\n";
+                continue;
+            }
+        }
+        break;
     }
     return {dice1, dice2}; // return both dice in a pair
 } // end chooseDice
@@ -81,41 +95,47 @@ int chooseOperation(int d1, int d2) {       // use BITWISE operations
 }
 
 // move user's piece on board
-void movePlayer(GameState &state, int moveAmount) {
+bool movePlayer(GameState &state, int moveAmount) {
     state.playerPos += moveAmount;
 
     // if we reach the end, we win
     if (state.playerPos >= state.END_BOARD) {
-    std::cout << "\nYou win!\n";
-    state.playerPos = state.END_BOARD; // update to stop on last space
-}
+        std::cout << "\nYou win!\n";
+        state.playerPos = state.END_BOARD;  // update to stop on last space
+        state.gameOver = true;              // game over so collision doesn't happen
+        return true;
+    }
 
-    // collision detection
-    if (state.playerPos == state.compPos) {
+    // collision detection only if player moves from their spot
+    if (moveAmount > 0 && state.playerPos == state.compPos) {
         std::cout << "\nI sense a collision! Sending CPU back to start.\n";
         state.compPos = 0;
     }
+    return false; // return if game not over
 }
 
 // move computer's piece on board
-void moveComputer(GameState &state, int moveAmount) {
+bool moveComputer(GameState &state, int moveAmount) {
     state.compPos += moveAmount;
     
     // if comp reaches the end, we lose
     if (state.compPos >= state.END_BOARD) {
-    std::cout << "\nCPU wins!\n";
-    state.compPos = state.END_BOARD; // update to stop on last space
-}
+        std::cout << "\nCPU wins!\n";
+        state.compPos = state.END_BOARD;    // update to stop on last space
+        state.gameOver = true;              // game over so collision doesn't happen
+        return true;
+    }
 
-    // collision detection
-    if (state.compPos == state.playerPos) {
+    // collision detection only if player moves from their spot
+    if (moveAmount > 0 && state.playerPos == state.compPos) {
         std::cout << "\nI sense a collision! Sending you back to start.\n";
         state.playerPos = 0;
     }
+    return false; // return if game not over
 }
 
 // player's turn!
-void playerTurn(GameState &state) {
+bool playerTurn(GameState &state) {
     // roll die for user turn and display results                
     int d1 = rollDie();         // stores first dice
     int d2 = rollDie();         // stores second dice
@@ -131,12 +151,16 @@ void playerTurn(GameState &state) {
     std::cout << "\nYou moved " << spaces << " spaces.\n";
                 
     // move player's piece on board and show board to reflect current state
-    movePlayer(state, spaces); 
+    if (movePlayer(state, spaces)) {
+        state.printBoard();
+        return true;
+    }
     state.printBoard();
+    return false; // if game not over
 }
 
 // computer's turn!
-void cpuTurn (GameState &state) {
+bool cpuTurn (GameState &state) {
     // start of CPU's turn, plays without output except to show board after turn is complete
     int c1 = rollDie();         // stores first dice
     int c2 = rollDie();         // stores second dice
@@ -165,9 +189,16 @@ void cpuTurn (GameState &state) {
     std::cout << "\nCPU moved " << spaces << " spaces.\n";
                 
     // move computer's piece on board and show board to reflect current state
-    moveComputer(state, spaces); 
+    if (moveComputer(state, spaces)) {
+        state.printBoard();
+        return true;
+    }
     state.printBoard();
+    return false;
 }
+
+
+// ************* helper menu functions **************
 
 // clear screen code from instructions
 void clearScreen() {    
@@ -207,10 +238,18 @@ int main() {
             case 'b':
             case 'B': {   
                 // player turn   
-                playerTurn(state);
+                if (playerTurn(state)) {
+                    std::cout << "\n--- Restarting game ---\n";
+                    resetGame(state);
+                    break;    
+                } 
 
-                // CPU Turn
-                cpuTurn(state);
+                // CPU turn
+                if (cpuTurn(state)) {
+                    std::cout << "\n--- Restarting game ---\n";
+                    resetGame(state);
+                    break; 
+                }
                 break;
             }
 
