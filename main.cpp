@@ -3,6 +3,10 @@
 #include <cstdlib>
 #include <string>
 
+// global variables
+int nodesVisited = 0;
+int nodesPerDepth[6] = {0};
+
 struct GameState {
     int playerPos = 0;
     int compPos = 0;
@@ -155,12 +159,12 @@ bool playerTurn(GameState &state) {
 void generateBoardCPU(GameState state, int moves[3], GameState nextStates[3]) {
     for (int i = 0; i < 3; i++) {
         nextStates[i] = state;                 // copy current state
-        nextStates[i].compPos += moves[i];     // CPU tries moving that many spaces
+        nextStates[i].compPos += moves[i];     
     }
 }
 
 void generateBoardPlayer(GameState state, GameState nextStates[3]) {
-    int playerMoves[3] = {1, 2, 3};
+    int playerMoves[3] = {1, 5, 9};
 
     for (int i = 0; i < 3; i++) {
         nextStates[i] = state;
@@ -173,8 +177,15 @@ void generateBoardPlayer(GameState state, GameState nextStates[3]) {
 // Details: These values represent the outcome of the game (win, lose, or draw).
 
 bool isTerminal(const GameState &state) {
-    return (state.playerPos >= state.END_BOARD ||
-            state.compPos >= state.END_BOARD);
+    if (state.playerPos >= state.END_BOARD) {
+        return true;
+    }
+
+    if (state.compPos >= state.END_BOARD) {
+        return true;
+    }
+
+    return false;
 }
 
 int evaluate(const GameState &state) {
@@ -202,6 +213,9 @@ If it's the maximizing player's turn, select the maximum value from the child no
 If it's the minimizing player's turn, select the minimum value from the child nodes. */
 
 int minimax(GameState state, int depth, bool maximizing, int trialMoves[3]) {
+    // for node log
+    nodesVisited++;
+    nodesPerDepth[depth]++;
     // if we're at terminal state, stop game and evaluate board
     if (isTerminal(state) || depth == 0) {
         return evaluate(state);
@@ -242,6 +256,13 @@ int minimax(GameState state, int depth, bool maximizing, int trialMoves[3]) {
 // Step 4: Select Optimal Move
 // Objective: At the root of the game tree, the maximizing player selects the move that leads to the highest utility value. 
 int chooseCompMove(GameState state, int moves[3]) {
+    // reset node logs
+    nodesVisited = 0;
+
+    for (int i = 0; i < 10; i++) {
+        nodesPerDepth[i] = 0;
+    }
+
     GameState nextStates[3];
     generateBoardCPU(state, moves, nextStates);
 
@@ -256,7 +277,16 @@ int chooseCompMove(GameState state, int moves[3]) {
             bestMove = moves[i];
         }
     }
-
+    
+    // node count logs at different depths
+    std::cout << "\n===== Minimax Analysis Log =====\n";
+    std::cout << "Total nodes visited: " << nodesVisited << "\n";
+    for (int d = 0; d < 5; d++) {
+        if (nodesPerDepth[d] > 0) {
+            std::cout << "Depth " << d << ": " << nodesPerDepth[d] << " nodes\n";
+        }
+    }
+    std::cout << "====================\n";
     return bestMove;
 }
 
