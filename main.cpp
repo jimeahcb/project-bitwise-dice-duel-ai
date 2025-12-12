@@ -175,7 +175,6 @@ void generateBoardPlayer(GameState state, GameState nextStates[3]) {
 // Step 2: Evaluate Terminal States
 // Objective: Assign utility values to the terminal nodes of the game tree.
 // Details: These values represent the outcome of the game (win, lose, or draw).
-
 bool isTerminal(const GameState &state) {
     if (state.playerPos >= state.END_BOARD) {
         return true;
@@ -195,7 +194,6 @@ int evaluate(const GameState &state) {
         return -1000; // odds in player favor
     }   
     int score = 0;
-
     // reward being further ahead
     score += (state.compPos - state.playerPos);
 
@@ -336,12 +334,6 @@ bool cpuTurn (GameState &state) {
     state.printBoard();
     return false;
 }
-
-
-
-
-
-
 
 // ************* helper menu functions **************
 // clear screen code from instructions
