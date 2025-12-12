@@ -8,7 +8,8 @@ struct GameState {
     int compPos = 0;
     bool playerTurn = true;  
     bool gameOver = false;
-    const int END_BOARD = 40;
+    int END_BOARD = 40;
+    int lastRoll1, lastRoll2, lastRoll3;
     
     void printBoard() {
         std::cout << "\nCurrent Board\n====================\n\n";
@@ -94,7 +95,7 @@ int chooseOperation(int d1, int d2) {       // use BITWISE operations
     }
 }
 
-// move user's piece on board
+// move player's piece on board
 bool movePlayer(GameState &state, int moveAmount) {
     state.playerPos += moveAmount;
 
@@ -106,12 +107,157 @@ bool movePlayer(GameState &state, int moveAmount) {
         return true;
     }
 
-    // collision detection only if player moves from their spot
+    // collision detection only if player actually moves from their spot
     if (moveAmount > 0 && state.playerPos == state.compPos) {
         std::cout << "\nI sense a collision! Sending CPU back to start.\n";
         state.compPos = 0;
     }
     return false; // return if game not over
+}
+
+// player's turn!
+bool playerTurn(GameState &state) {
+    // roll die for user turn and display results                
+    int d1 = rollDie();         // stores first dice
+    int d2 = rollDie();         // stores second dice
+    int d3 = rollDie();         // stores third dice
+    state.lastRoll1 = d1;
+    state.lastRoll2 = d2;
+    state.lastRoll3 = d3;
+
+    std::cout << "\nYou rolled: " << d1 << " " << d2 << " " << d3 << "\n\n";
+                
+    // choose which die and what operation for player turn
+    std::pair<int,int> move = chooseDice(d1, d2, d3);
+    int dice1 = move.first;
+    int dice2 = move.second;
+                
+    int spaces = chooseOperation(dice1, dice2);
+    std::cout << "\nYou moved " << spaces << " spaces.\n";
+                
+    // move player's piece on board and print board to reflect current state
+    if (movePlayer(state, spaces)) {
+        state.printBoard();
+        return true;
+    }
+    state.printBoard();
+    return false; // if game not over
+}
+
+
+
+
+
+
+// ************ beginning of minimax implementation ************
+
+/* Step 1: Generate Future Game Board */
+void generateBoardCPU(GameState state, int moves[3], GameState nextStates[3]) {
+    for (int i = 0; i < 3; i++) {
+        nextStates[i] = state;                 // copy current state
+        nextStates[i].compPos += moves[i];     // CPU tries moving that many spaces
+    }
+}
+
+void generateBoardPlayer(GameState state, GameState nextStates[3]) {
+    int playerMoves[3] = {1, 2, 3};
+
+    for (int i = 0; i < 3; i++) {
+        nextStates[i] = state;
+        nextStates[i].playerPos += playerMoves[i];
+    }
+}
+
+// Step 2: Evaluate Terminal States
+// Objective: Assign utility values to the terminal nodes of the game tree.
+// Details: These values represent the outcome of the game (win, lose, or draw).
+
+bool isTerminal(const GameState &state) {
+    return (state.playerPos >= state.END_BOARD ||
+            state.compPos >= state.END_BOARD);
+}
+
+int evaluate(const GameState &state) {
+    if (state.compPos >= state.END_BOARD) {
+        return 1000;  // odds in cpu favor
+    }   else if (state.playerPos >= state.END_BOARD) {
+        return -1000; // odds in player favor
+    }   
+    int score = 0;
+
+    // reward being further ahead
+    score += (state.compPos - state.playerPos);
+
+    // consider collision, but not too risky
+    if (state.compPos == state.playerPos) {
+        score += 50;
+    }   
+    return score;
+}
+
+/* Step 3: Propagate Utility Values Upwards
+Objective: Starting from the terminal nodes, propagate the utility values upwards through the tree.
+Details: For each non-terminal node:
+If it's the maximizing player's turn, select the maximum value from the child nodes.
+If it's the minimizing player's turn, select the minimum value from the child nodes. */
+
+int minimax(GameState state, int depth, bool maximizing, int trialMoves[3]) {
+    // if we're at terminal state, stop game and evaluate board
+    if (isTerminal(state) || depth == 0) {
+        return evaluate(state);
+    }   
+    
+    GameState next[3];
+
+    // cpu maximizing
+    if (maximizing) {
+        generateBoardCPU(state, trialMoves, next);
+
+        int best = -100000;
+        int trialCPUMoves[3] = {1, 2, 3};
+
+        for (int i = 0; i < 3; i++) {
+            int value = minimax(next[i], depth - 1, false, trialCPUMoves);
+            if (value > best) best = value;
+        }
+        return best;
+    }
+    // player minimizing
+    else {
+        GameState nextPlayer[3];
+        generateBoardPlayer(state, nextPlayer);
+
+        int best = 100000;
+        int trialCPUMoves[3] = {1, 2, 3};
+
+        for (int i = 0; i < 3; i++) {
+            int value = minimax(nextPlayer[i], depth - 1, true, trialCPUMoves);
+            if (value < best) best = value;
+        }
+        return best;
+    }
+}
+
+// IMPLEMENT WITH OUR CURRENT CPU TURN FUNCTION
+// Step 4: Select Optimal Move
+// Objective: At the root of the game tree, the maximizing player selects the move that leads to the highest utility value. 
+int chooseCompMove(GameState state, int moves[3]) {
+    GameState nextStates[3];
+    generateBoardCPU(state, moves, nextStates);
+
+    int bestScore = -100000;
+    int bestMove = moves[0];
+
+    for (int i = 0; i < 3; i++) {
+        int score = minimax(nextStates[i], 2, false, moves);
+
+        if (score > bestScore) {
+            bestScore = score;
+            bestMove = moves[i];
+        }
+    }
+
+    return bestMove;
 }
 
 // move computer's piece on board
@@ -134,31 +280,6 @@ bool moveComputer(GameState &state, int moveAmount) {
     return false; // return if game not over
 }
 
-// player's turn!
-bool playerTurn(GameState &state) {
-    // roll die for user turn and display results                
-    int d1 = rollDie();         // stores first dice
-    int d2 = rollDie();         // stores second dice
-    int d3 = rollDie();         // stores third dice
-    std::cout << "\nYou rolled: " << d1 << " " << d2 << " " << d3 << "\n\n";
-                
-    // choose which die and what operation for user turn
-    std::pair<int,int> move = chooseDice(d1, d2, d3);
-    int dice1 = move.first;
-    int dice2 = move.second;
-                
-    int spaces = chooseOperation(dice1, dice2);
-    std::cout << "\nYou moved " << spaces << " spaces.\n";
-                
-    // move player's piece on board and show board to reflect current state
-    if (movePlayer(state, spaces)) {
-        state.printBoard();
-        return true;
-    }
-    state.printBoard();
-    return false; // if game not over
-}
-
 // computer's turn!
 bool cpuTurn (GameState &state) {
     // start of CPU's turn, plays without output except to show board after turn is complete
@@ -167,25 +288,14 @@ bool cpuTurn (GameState &state) {
     int c3 = rollDie();         // stores third dice
     std::cout << "CPU rolled: " << c1 << " " << c2 << " " << c3 << "\n\n";
                 
-    // pick largest dice for CPU turn
-    int largest = c1;
-    if (c2 > largest) largest = c2;
-    if (c3 > largest) largest = c3;
+    // generate moves
+    int moves[3];
+    moves[0] = c1 & c2;
+    moves[1] = c1 | c2;
+    moves[2] = c1 ^ c2;
 
-    // find the smallest dice for CPU turn
-    int smallest = c1;
-    if (c2 < smallest) smallest = c2;
-    if (c3 < smallest) smallest = c3;
-
-    // tries all 3 operations
-    int andOp = largest & smallest;
-    int orOp  = largest | smallest;
-    int xorOp = largest ^ smallest;
-
-    // picks the biggest move
-    int spaces = orOp;
-    if (andOp > spaces) spaces = andOp;
-    if (xorOp > spaces) spaces = xorOp;   
+    // call minimax
+    int spaces = chooseCompMove(state, moves);   
     std::cout << "\nCPU moved " << spaces << " spaces.\n";
                 
     // move computer's piece on board and show board to reflect current state
@@ -198,8 +308,12 @@ bool cpuTurn (GameState &state) {
 }
 
 
-// ************* helper menu functions **************
 
+
+
+
+
+// ************* helper menu functions **************
 // clear screen code from instructions
 void clearScreen() {    
 #ifdef _WIN32
@@ -215,6 +329,7 @@ void resetGame(GameState &state) {
     state.compPos = 0;
     state.playerTurn = true;
 }
+// ***************************
 
 int main() {
     srand(time(NULL));          // seed random so numbers aren't repeated each time
